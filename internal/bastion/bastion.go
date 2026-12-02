@@ -110,6 +110,7 @@ func connectAndServe(ctx context.Context, host string, handler http.Handler, key
 
 			klog.Infof("Connected to bastion. Serving connection...")
 			counterBastionRegisterSuccess.Add(ctx, 1, metric.WithAttributes(bastionKey.String(host)))
+			//nolint:staticcheck // SA1019: http2.Server.ServeConn is deprecated; see #647 and https://go.dev/issue/36673.
 			(&http2.Server{
 				IdleTimeout:     300 * time.Second,
 				ReadIdleTimeout: 10 * time.Second,
