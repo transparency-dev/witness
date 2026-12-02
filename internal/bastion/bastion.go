@@ -23,15 +23,16 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"errors"
 	"fmt"
 	"math/big"
 	"net"
 	"net/http"
+	"sync"
 	"time"
 
 	"go.opentelemetry.io/otel/metric"
 	"golang.org/x/mod/sumdb/note"
-	"golang.org/x/net/http2"
 	"k8s.io/klog/v2"
 )
 
@@ -110,22 +111,88 @@ func connectAndServe(ctx context.Context, host string, handler http.Handler, key
 
 			klog.Infof("Connected to bastion. Serving connection...")
 			counterBastionRegisterSuccess.Add(ctx, 1, metric.WithAttributes(bastionKey.String(host)))
-			(&http2.Server{
-				IdleTimeout:     300 * time.Second,
-				ReadIdleTimeout: 10 * time.Second,
-				PingTimeout:     15 * time.Second,
-			}).ServeConn(conn, &http2.ServeConnOpts{
-				Context: ctx,
-				Handler: http.MaxBytesHandler(handler, 16*1024),
-				BaseConfig: &http.Server{
-					BaseContext:  func(net.Listener) context.Context { return ctx },
-					ReadTimeout:  5 * time.Second,
-					WriteTimeout: 5 * time.Second,
-				},
-			})
+			if err := serveBastionConn(ctx, conn, handler); err != nil {
+				klog.Infof("Bastion connection closed with error: %v", err)
+			}
 		}()
 	}
 }
+
+func serveBastionConn(ctx context.Context, conn net.Conn, handler http.Handler) error {
+	defer func() { _ = conn.Close() }()
+
+	var protocols http.Protocols
+	protocols.SetUnencryptedHTTP2(true)
+
+	ln := &singleConnListener{
+		addr: conn.LocalAddr(),
+		conn: conn,
+		done: make(chan struct{}),
+	}
+
+	srv := &http.Server{
+		Handler:      http.MaxBytesHandler(handler, 16*1024),
+		BaseContext:  func(net.Listener) context.Context { return ctx },
+		ReadTimeout:  5 * time.Second,
+		WriteTimeout: 5 * time.Second,
+		IdleTimeout:  300 * time.Second,
+		Protocols:    &protocols,
+		HTTP2: &http.HTTP2Config{
+			SendPingTimeout: 10 * time.Second,
+			PingTimeout:     15 * time.Second,
+		},
+		// Unblock ln.Accept once the single HTTP/2 connection finishes serving.
+		ConnState: func(_ net.Conn, s http.ConnState) {
+			if s == http.StateClosed {
+				_ = ln.Close()
+			}
+		},
+	}
+
+	stop := context.AfterFunc(ctx, func() {
+		_ = srv.Close()
+	})
+	defer stop()
+
+	err := srv.Serve(ln)
+	if errors.Is(err, http.ErrServerClosed) || errors.Is(err, net.ErrClosed) {
+		return nil
+	}
+	return err
+}
+
+// singleConnListener adapts a single pre-dialed connection to http.Server.Serve
+// (http.Server has no ServeConn method; see https://go.dev/issue/36673).
+// Serve handles connections in goroutines and returns as soon as Accept errors,
+// so subsequent Accept calls block until Close is called (via ConnState on
+// http.StateClosed or srv.Close on context cancellation).
+type singleConnListener struct {
+	addr net.Addr
+	conn net.Conn // accessed only from Serve's single Accept loop
+	done chan struct{}
+	once sync.Once
+}
+
+func (l *singleConnListener) Accept() (net.Conn, error) {
+	select {
+	case <-l.done:
+		return nil, net.ErrClosed
+	default:
+	}
+	if c := l.conn; c != nil {
+		l.conn = nil
+		// Hide the concrete *tls.Conn (and its ConnectionState method) behind
+		// net.Conn: net/http only auto-routes ALPN "h2" to HTTP/2, drops
+		// unknown ALPNs like "bastion/0" when TLSNextProto["bastion/0"] is nil,
+		// and only enables prior-knowledge UnencryptedHTTP2 when TLS state is nil.
+		return struct{ net.Conn }{c}, nil
+	}
+	<-l.done
+	return nil, net.ErrClosed
+}
+
+func (l *singleConnListener) Close() error   { l.once.Do(func() { close(l.done) }); return nil }
+func (l *singleConnListener) Addr() net.Addr { return l.addr }
 
 func selfSignedCertificate(key ed25519.PrivateKey) ([]byte, error) {
 	tmpl := &x509.Certificate{
