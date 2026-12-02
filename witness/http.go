@@ -17,6 +17,7 @@ package witness
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -209,6 +210,9 @@ func parseBody(r io.Reader) (uint64, [][]byte, []byte, error) {
 		hash, err := base64.StdEncoding.DecodeString(string(l))
 		if err != nil {
 			return 0, nil, nil, err
+		}
+		if len(hash) != sha256.Size {
+			return 0, nil, nil, ErrInvalidProof
 		}
 		proof = append(proof, hash)
 	}

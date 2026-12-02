@@ -17,6 +17,7 @@ package witness
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
 	"net/http"
@@ -35,7 +36,14 @@ const (
 
 var testCP = fmt.Sprintf("%s\n%d\n%s\n\n%s", testCPOrigin, testCPSize, testCPRoot, testCPSig)
 
+func hashB64(s string) string {
+	r := sha256.Sum256([]byte(s))
+	return base64.StdEncoding.EncodeToString(r[:])
+}
+
 func TestParseBody(t *testing.T) {
+	h1, h2 := hashB64("abc"), hashB64("def")
+	
 	for _, test := range []struct {
 		name            string
 		body            string
@@ -46,13 +54,13 @@ func TestParseBody(t *testing.T) {
 	}{
 		{
 			name:            "ok",
-			body:            "old 10\nabc=\ndef=\n\n" + testCP,
+			body:            fmt.Sprintf("old 10\n%s\n%s\n\n" + testCP, h1, h2),
 			wantSize:        10,
-			wantConsistency: [][]byte{d64(t, "abc="), d64(t, "def=")},
+			wantConsistency: [][]byte{d64(t, h1), d64(t, h2)},
 			wantCheckpoint:  []byte(testCP),
 		}, {
 			name:    "Invalid previous size",
-			body:    "10 stuff\nabc=\ndef=\n\n" + testCP,
+			body:    fmt.Sprintf("10 stuff\n%s\n%s\n\n" + testCP, h1, h2),
 			wantErr: true,
 		}, {
 			name:    "Invalid proof base64",
@@ -60,7 +68,7 @@ func TestParseBody(t *testing.T) {
 			wantErr: true,
 		}, {
 			name:    "Missing proof terminator line",
-			body:    "10\nabc=\ndef=\n" + testCP,
+			body:    fmt.Sprintf("10 stuff\n%s\n%s\n" + testCP, h1, h2),
 			wantErr: true,
 		},
 	} {
