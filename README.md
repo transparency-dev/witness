@@ -62,7 +62,7 @@ developers.google.com/android/binary_transparency/0
 — ArmoredWitness-autumn-wood qZb5XQAAAABnoqrl57G9CblEl3lwwuqzbaJvVMqNiZCbYZseYT1YZHYmls3CmT1wxZ1fNgM4RxHuUxjAwcI2ghTx6R5aCg+L0DGPBA==
 ```
 
-See also the [distributor](https://github.com/transparency-dev/distributor) project, which makes available witnessed checkpoints from the [Armored Witness](https://github.com/transparency-dev/armored-witness), a dedicated hardware device that runs the witness code from this repository.
+See also the [Witness Network](https://witness-network.org/) ([transparency-dev/witness-network](https://github.com/transparency-dev/witness-network)) for public witness network configuration and log participation details.
 
 ## API
 
