@@ -16,6 +16,7 @@ package http
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -24,6 +25,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/transparency-dev/witness/api"
@@ -472,5 +474,97 @@ func TestCheckpointSize(t *testing.T) {
 				t.Errorf("checkpointSize = %d, want %d", got, want)
 			}
 		})
+	}
+}
+
+func TestContextErrorWrapping(t *testing.T) {
+	cp := []byte(testCP)
+	subRoot := []byte("12345678901234567890123456789012")
+	proof := [][]byte{[]byte("abcdefghijklmnopqrstuvwxyz123456")}
+
+	calls := []struct {
+		name string
+		call func(ctx context.Context, client Witness) error
+	}{
+		{
+			name: "Update",
+			call: func(ctx context.Context, client Witness) error {
+				_, _, err := client.Update(ctx, 10, cp, proof)
+				return err
+			},
+		},
+		{
+			name: "SignSubtree",
+			call: func(ctx context.Context, client Witness) error {
+				_, err := client.SignSubtree(ctx, 8, 13, subRoot, proof, cp)
+				return err
+			},
+		},
+	}
+
+	cases := []struct {
+		name    string
+		flushOK bool
+		timeout time.Duration
+		wantErr error
+	}{
+		{
+			name:    "canceled during request",
+			wantErr: context.Canceled,
+		},
+		{
+			name:    "deadline exceeded while reading body",
+			flushOK: true,
+			timeout: 100 * time.Millisecond,
+			wantErr: context.DeadlineExceeded,
+		},
+		{
+			name:    "deadline exceeded",
+			timeout: 100 * time.Millisecond,
+			wantErr: context.DeadlineExceeded,
+		},
+	}
+
+	for _, c := range calls {
+		for _, tc := range cases {
+			t.Run(c.name+"/"+tc.name, func(t *testing.T) {
+				var (
+					ctx    context.Context
+					cancel context.CancelFunc
+				)
+				if tc.timeout > 0 {
+					ctx, cancel = context.WithTimeout(t.Context(), tc.timeout)
+				} else {
+					ctx, cancel = context.WithCancel(t.Context())
+				}
+				defer cancel()
+
+				release := make(chan struct{})
+				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if tc.flushOK {
+						w.WriteHeader(http.StatusOK)
+						if f, ok := w.(http.Flusher); ok {
+							f.Flush()
+						}
+					}
+					if tc.timeout == 0 {
+						cancel()
+					}
+					<-release
+				}))
+				defer server.Close()
+				defer close(release)
+
+				u, err := url.Parse(server.URL)
+				if err != nil {
+					t.Fatal(err)
+				}
+				client := NewWitness(u, server.Client())
+
+				if err := c.call(ctx, client); !errors.Is(err, tc.wantErr) {
+					t.Errorf("got error %v, want %v", err, tc.wantErr)
+				}
+			})
+		}
 	}
 }

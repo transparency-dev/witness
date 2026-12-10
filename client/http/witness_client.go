@@ -101,7 +101,7 @@ func (w Witness) Update(ctx context.Context, oldSize uint64, newCP []byte, proof
 	}
 	resp, err := w.client.Do(req)
 	if err != nil {
-		return nil, 0, fmt.Errorf("failed to do http request: %v", err)
+		return nil, 0, fmt.Errorf("failed to do http request: %w", err)
 	}
 	defer func() {
 		if err := resp.Body.Close(); err != nil {
@@ -115,7 +115,7 @@ func (w Witness) Update(ctx context.Context, oldSize uint64, newCP []byte, proof
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBodyBytes))
 	if err != nil {
-		return nil, 0, fmt.Errorf("failed to read body: %v", err)
+		return nil, 0, fmt.Errorf("failed to read body: %w", err)
 	}
 
 	switch resp.StatusCode {
@@ -175,7 +175,7 @@ func (w Witness) SignSubtree(ctx context.Context, start, end uint64, subRoot []b
 	}
 	resp, err := w.client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("failed to do http request: %v", err)
+		return nil, fmt.Errorf("failed to do http request: %w", err)
 	}
 	defer func() {
 		if err := resp.Body.Close(); err != nil {
@@ -189,7 +189,7 @@ func (w Witness) SignSubtree(ctx context.Context, start, end uint64, subRoot []b
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBodyBytes))
 	if err != nil {
-		return nil, fmt.Errorf("failed to read body: %v", err)
+		return nil, fmt.Errorf("failed to read body: %w", err)
 	}
 
 	switch resp.StatusCode {
