@@ -26,9 +26,15 @@ import (
 	"net/http"
 )
 
-// maxRequestBodyBytes is the limit on the number of bytes we'll read from incoming requests.
-// 16 should be more than enough, even in a PQ world.
-var MaxRequestBodyBytes int64 = 16 << 10
+// MaxRequestBodyBytes is the limit on the number of bytes we'll read from incoming requests.
+//
+// It is sized for ML-DSA-44, the largest signature type c2sp.org/signed-note currently
+// lists. Verifiers must accept at least 16 signatures per note, and an ML-DSA-44
+// cosignature line carries base64(4-byte key ID || 8-byte timestamp || 2420-byte signature),
+// i.e. 3244 characters. An add-checkpoint request with 16 such lines, 63 consistency proof
+// lines, and 255-byte key names and origin (the c2sp.org/tlog-cosignature name limit) is
+// 59,244 bytes, which leaves room for one more signature in 64 KiB.
+var MaxRequestBodyBytes int64 = 64 << 10
 
 func NewHTTPHandler(w *Witness) *HTTPHandler {
 	return &HTTPHandler{

@@ -29,6 +29,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/transparency-dev/witness/witness"
 	"go.opentelemetry.io/otel/metric"
 	"golang.org/x/mod/sumdb/note"
 	"golang.org/x/net/http2"
@@ -117,7 +118,7 @@ func connectAndServe(ctx context.Context, host string, handler http.Handler, key
 				PingTimeout:     15 * time.Second,
 			}).ServeConn(conn, &http2.ServeConnOpts{
 				Context: ctx,
-				Handler: http.MaxBytesHandler(handler, 16*1024),
+				Handler: limitRequestBody(handler),
 				BaseConfig: &http.Server{
 					BaseContext:  func(net.Listener) context.Context { return ctx },
 					ReadTimeout:  5 * time.Second,
@@ -126,6 +127,12 @@ func connectAndServe(ctx context.Context, host string, handler http.Handler, key
 			})
 		}()
 	}
+}
+
+// limitRequestBody applies the same request body limit as the witness HTTP handlers, so that
+// requests arriving via the bastion are not rejected earlier than direct ones.
+func limitRequestBody(handler http.Handler) http.Handler {
+	return http.MaxBytesHandler(handler, witness.MaxRequestBodyBytes)
 }
 
 func selfSignedCertificate(key ed25519.PrivateKey) ([]byte, error) {
