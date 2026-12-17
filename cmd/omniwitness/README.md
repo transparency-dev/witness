@@ -102,9 +102,6 @@ To enable this, two flags must be passed to `omniwitness`:
 1. `--bastion_addr` is the `host:port` of the bastion host to connect to.
 1. `--bastion_key_path` is the path to a file containing an ed25519 private key in PKCS8 PEM format.
 
-To run the witness in bastion-only mode, set the `--poll_interval` flag to 0.
-This will disable all attempts to poll logs, and witnessing will only occur via bastion connections.
-
 Although the witness key _could_ be reused, it's strongly recommended to use a separate key for this. Such a key can be generated with the following command:
 
 ```bash
@@ -128,20 +125,6 @@ $ openssl pkey -in ./my_bastion_private_key.pem -pubout -outform der | tail -c32
 
 ## Testing
 
-### Interactively
-
-You can use the [`/cmd/feedwitness`](/cmd/feedwitness) command to fetch checkpoints and send them to your
-witness instance by running the following command:
-
-```
-# Change the --witness_url value to point to your witness instance if necessary
-go run github.com/transparency-dev/witness/cmd/feedwitness@main --alsologtostderr --witness_url=http://localhost:8080
-```
-
-### Passively 
-
-If all is well then after a few minutes you should see information printed in the logs of the above command
-about checkpoints being witnessed.
-
-If you've set up a REST distributor correctly, you should also see the witnessed checkpoints being pushed
-there too.
+You can use [`/cmd/loadtest`](/cmd/loadtest) to generate deterministic test log configurations and
+submit checkpoints to your running witness instance. See [`cmd/loadtest/README.md`](/cmd/loadtest/README.md)
+for step-by-step instructions.
