@@ -16,8 +16,8 @@ Manager under secrets called `witness_public_XXX` and `witness_secret_XXX` respe
 ```bash
 $ export TARGET="dev" # This MUST match the name of the directory you're deploying
 $ export WITNESS_NAME="..." # This is the witness name we're generating keys for. It should follow the schemaless-url recommendation from `tlog-witness`.
-$ go run github.com/transparency-dev/serverless-log/cmd/generate_keys@HEAD \
-    --key_name="${WITNESS_NAME}" \
+$ go run github.com/transparency-dev/witness/cmd/generate_keys@main \
+    --origin="${WITNESS_NAME}" \
     --print | 
     tee >(grep -v PRIVATE | gcloud secrets create witness_public_${TARGET} --data-file=-) | 
     grep PRIVATE | 

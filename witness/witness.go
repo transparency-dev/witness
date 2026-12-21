@@ -12,9 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package witness is designed to make sure the checkpoints of verifiable logs
-// are consistent and store/serve/sign them if so.  It is expected that a separate
-// feeder component would be responsible for the actual interaction with logs.
+// Package witness verifies that checkpoints of verifiable logs evolve in an
+// append-only manner, and stores and cosigns them under the c2sp.org/tlog-witness
+// protocol.
 package witness
 
 import (

@@ -63,7 +63,6 @@ go run ./cmd/omniwitness \
   --alsologtostderr \
   --private_key=PRIVATE+KEY+HammerMe+4447e4a4+AZjU0/B7AorRLJHVqRaWaWExHbRQKWgUDb8Bf9NEpee7 \
   --additional_logs=/tmp/logs.yaml \
-  --poll_interval=0 \
   --db_file=/tmp/hammerwit.db &
 
 # Run the load test against the witness

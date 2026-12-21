@@ -10,4 +10,7 @@
   carrying 16 ML-DSA-44 signatures are no longer rejected (c2sp.org/signed-note requires
   verifiers to accept at least that many). Requests arriving via the bastion now use the same
   limit instead of a separate fixed 16 KiB (#640).
+* Removed the legacy `cmd/feedwitness` polling feeder binary, `internal/client` SumDB helper,
+  and the sunsetting `github.com/transparency-dev/serverless-log` dependency. Logs now submit
+  checkpoints directly via `c2sp.org/tlog-witness`.
 
